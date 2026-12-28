@@ -12,17 +12,17 @@ Claude Meter puts that number on your taskbar, where it's always visible. If you
 
 ## What it does
 
-- **Usage at a glance.** The tray icon shows the active account's 5-hour usage as a number, colored by how close you are to the limit:
+- **Usage at a glance.** The tray icon shows the active account's 5-hour usage as a number, colored by how fast you are spending it. The pace is where your usage would be now if you spent the allowance evenly until the reset:
 
   | Icon | Meaning |
   |---|---|
-  | green `0`–`49` | plenty left |
-  | yellow `50`–`79` | getting there |
-  | red `80`–`99` | close to the limit |
+  | green number | on the pace or slower |
+  | yellow number | faster than the pace (more than 10 points ahead of it) |
   | red `F` | limit reached (100%) |
   | `!` | token expired, no credentials, or an error with no data yet |
   | `—` | not known yet |
 
+- **See if you are spending too fast or too slowly.** Each bar in the panel has a small tick at the pace. A fill that runs past the tick means you are going fast, and the bar turns yellow. The pale stretch between the fill and the tick is allowance you could have used by now.
 - **Every account in one panel.** Hover the icon for a panel that lists each saved account with both limits, progress bars, the time left until each limit resets (click the bars to show the reset date and time instead), live or last-known status, and how long its login stays valid. The panel follows the Windows light/dark theme and accent color.
 - **Pin it as a widget.** Left or right click the icon to pin the panel: it stays on top while you work in other apps and never takes focus. Click the icon again (or the pin button) to close it.
 - **Switch accounts with one click.** Press **Switch** on any account to make it the one Claude Code uses (see [Multiple accounts](#multiple-accounts)).

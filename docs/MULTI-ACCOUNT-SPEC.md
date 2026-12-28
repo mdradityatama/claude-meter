@@ -190,7 +190,7 @@ Follow the approved mockup. Windows 11 native look, performance first.
 - Header: "Claude Meter", Refresh, Settings (gear), Pin (filled in the accent color when pinned). Opening Settings from a hover panel pins it.
 - While a manual refresh runs, the Refresh button shows an accent progress ring (16 px, indeterminate) and takes no clicks. The ring stays at least 0.6 s, so a click inside every account's manual floor still shows it was received.
 - One uniform row per account, in `AddedAt` order. Nothing reorders and nothing moves on switch; only the Active marker moves.
-- Row: email (ellipsis) + plan badge; right side is either "Active" (accent text, plus a 3×16 px accent pill on the row's left edge and a stronger row fill), a **Switch** button, or "Login expired"; 5h and 7d bars with percentage and reset column; a status line with live/last-known/switching/error text on the left and login validity on the right.
+- Row: email (ellipsis) + plan badge; right side is either "Active" (accent text, plus a 3×16 px accent pill on the row's left edge and a stronger row fill), a **Switch** button, or "Login expired"; 5h and 7d bars with percentage and reset column, each bar with a pace tick (see Visual system); a status line with live/last-known/switching/error text on the left and login validity on the right.
 - Reset column, two views: the time left (default) shows the 2 largest units rounded down ("6d 23h", "4h 12m", "12m", "<1m"); the reset date shows "14:30" if today, else "14 Oct 07:00" in local time (only the month name follows the Windows region format; order and 24-hour time are fixed). A click anywhere on a row's bars switches every row; hover shows a subtle fill over the bars. The choice is saved in `settings.json`. The column has one width for both views, so the bars keep their length. "reset" (inferred) and "—" (unknown) show in both views. While the panel is visible, it updates at the next minute step of the nearest reset.
 
 **Settings view** (same window, back arrow)
@@ -222,16 +222,22 @@ Follow the approved mockup. Windows 11 native look, performance first.
 | Tertiary text | white 58% | black 58% |
 | Row fill / active row | white 3.5% / 8.5% | white 50% / 92% |
 | Bar track | white 14% | black 10% |
+| Bar room | OK at 32% over the track | OK at 32% over the track |
 | OK / caution / critical | `#6CCB5F` / `#FCE100` / `#FF99A4` | `#0F7B0F` / `#9D5D00` / `#C42B1C` |
 | Accent (default) | `#60CDFF` | `#005FB8` |
 
-Bar thresholds stay as today: under 50 OK, 50–79 caution, 80 and above critical. The tray icon keeps its own palette.
+**Pace** (replaces the fixed 50 / 80 thresholds; chosen by the user on 2026-12-28, plan in `PACE-MARKER-PLAN.md`)
+- The pace of a window is the share of it that has passed: `1 − time left / window length`, with 5 hours and 7 days as lengths. It is where usage would be now with an even spend until the reset.
+- Each bar shows the pace as a tick: 2 × 10 px in the text color, with 1 px of the row color on each side (left out within 8 px of either end of the bar). No tick when the reset time or the usage is unknown, or the reset is inferred.
+- Bar color: critical at 100% and above; caution when the rounded percentage is more than 10 points above the pace; otherwise OK. Without a pace the old thresholds apply: under 50 OK, 50–79 caution, 80 and above critical.
+- Room: the stretch between the end of the fill and the tick is drawn in the "Bar room" color.
+- The tray icon uses the same rule for the 5-hour window, in its own palette. It is drawn again at each poll, when the panel opens and at each countdown tick.
 
 **Performance**
 - One window, fully owner-drawn in a single paint pass; no child controls (the `LinkLabel`s go away). Own hit-testing for buttons.
-- Repaint only on data change or when the hovered/pressed control changes. Exception: the refresh progress ring repaints its own button (16 ms timer) while a refresh runs and the ring is on screen.
+- Repaint only on data change or when the hovered/pressed control changes. Exceptions: the refresh progress ring repaints its own button (16 ms timer) while a refresh runs and the ring is on screen, and the bar animation below repaints the meter areas.
 - Fonts, brushes and measurements cached per DPI and theme.
-- No open/close animation in v1.
+- No animation of the window itself. The bars animate (confirmed by the user on 2026-12-28): when the panel opens, fill and tick grow from zero in 250 ms (ease-out); when values change while the panel is visible, they move from the shown place to the new one. Texts show their final value at once. A 16 ms timer runs only while bars move, changes under one point of a bar snap, and nothing animates when Windows "Animation effects" is off.
 - Keyboard navigation is out of scope (the panel never takes focus).
 
 ## Security (non-negotiable)

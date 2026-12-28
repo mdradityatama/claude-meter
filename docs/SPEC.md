@@ -31,7 +31,7 @@ A tiny, always-running tray app (notification area, bottom-right of the taskbar)
 Superseded by the Security section of `MULTI-ACCOUNT-SPEC.md`: tokens are never logged or displayed, are persisted only as DPAPI-encrypted snapshots in `%LOCALAPPDATA%\ClaudeMeter\accounts.dat`, and are sent only to `api.anthropic.com` (usage, profile) and `platform.claude.com` (token refresh of inactive accounts), with redirects disabled.
 
 ## Tray UI
-- Icon: render the 5-hour utilization as a number on the icon. Color: green < 50, yellow 50–79, red ≥ 80. Show "!" on error and "—" when unknown.
+- Icon: render the 5-hour utilization as a number on the icon. Color: green < 50, yellow 50–79, red ≥ 80 (superseded by the pace rule in the Visual system section of `MULTI-ACCOUNT-SPEC.md`; these thresholds now apply only when the reset time is unknown). Show "!" on error and "—" when unknown.
   - Size the icon for the current DPI (don't hardcode 16×16).
   - Avoid GDI handle leaks: every icon created via `Icon.FromHandle` must be released with `DestroyIcon`, and the previous icon disposed on each update.
 - Tooltip (`NotifyIcon.Text`, max 127 chars): e.g. `5h 42% · reset 14:30 | 7d 18% · reset Tue 07:00`.

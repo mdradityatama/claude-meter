@@ -16,20 +16,27 @@
 
 | Step | Status | Commit |
 |---|---|---|
-| 0. Branch and plan in repo | done | (this commit) |
-| 1. Core pace and level | done | (this commit) |
-| 2. Panel: tick, room and pace color | pending | |
-| 3. Bar animation | pending | |
-| 4. Tray icon color | pending | |
-| 5. Verification | pending | |
-| 6. Docs | pending | |
+| 0. Branch and plan in repo | done | 6c7b3e3 |
+| 1. Core pace and level | done | f151994 |
+| 2. Panel: tick, room and pace color | done | 7a59676 |
+| 3. Bar animation | done | 7a59676 |
+| 4. Tray icon color | done | 9625865 |
+| 5. Verification | done; run of the real app not done | (this commit) |
+| 6. Docs | done | (this commit) |
 
-**Next step:** 2. Panel: tick, room and pace color.
+**Next step:** The user tries the real app (the running instance holds the single-instance mutex, so it was not started from here), then decides on merge and release.
 
 **Decisions and findings during implementation** (append, newest last, one line each with date):
 
 - 2026-12-28: Work happens on branch `radit/pace-marker`; no merge and no push without asking.
 - 2026-12-28: Step 1: complete, full suite 288/288. The 5h test fixture now resets 2h 30m ahead; before it sat 5h 30m ahead, more than a whole window.
+- 2026-12-28: Steps 2 and 3: built together in `MeterPanel.cs`, one commit. Full suite 299/299.
+- 2026-12-28: Step 2: Finding: the tick and its gaps are drawn with smoothing off (`FillCrisp`). The anti-aliased `FillRectangle` shifted them by half a pixel: one white pixel with a grey one on each side instead of two white ones.
+- 2026-12-28: Step 3: The animation takes 250 ms. In the real window the timer starts on open and on a change, stops by itself, and does not start when the same values come again; about 10 paints per animation.
+- 2026-12-28: Step 4: Ruling: the icon is also drawn again when the panel opens and at each countdown tick, so icon and panel agree while the panel is on screen. With the panel closed the icon's color follows the pace only at each poll (every 10 minutes) — cost if wrong: the color changes up to 10 minutes late.
+- 2026-12-28: Ruling: the pace is taken at the current time, while the usage is the last fetched one. For a live account that favors "under pace" by at most 3 points on the 5h bar, inside the 10-point margin. For an account that is not live the tick shows today's pace against the last known usage, and the status line gives its age — cost if wrong: an account used elsewhere looks slower than it is until its next fetch.
+- 2026-12-28: Step 5: Full suite 303/303, Release build 0 warnings. Screenshots of the real `MeterPanel` in a scratch harness: dark and light; fast, on pace, slow, limit, over 100%, just reset, unknown usage, no reset time, first and last minute of a window, hover; frames of the open animation and of a change; 125%, 150% and 200% scale (DPI set by hand in the harness). Not verified: a run of the real app, the tray icon on the taskbar, and the switch "Animation effects" off.
+- 2026-12-28: Step 6: complete (README, both specs, `docs/aturan-desain.md`).
 
 ---
 
@@ -40,7 +47,7 @@
 - **Room:** the stretch between the end of the fill and the tick is drawn pale green: allowance that could have been used by now.
 - **Row height, bar length and columns stay as they are.** No new text.
 - **Animation, bars only** (replaces "no animation" in the spec; confirmed by the user on 2026-12-28 after the costs were laid out): on open the fill and the tick grow from zero in about a quarter of a second; when values change while the panel is visible, they move from the old place to the new one. Percent and time texts show their final value at once. No animation of the window itself.
-- **The tray icon uses the same color rule** as the 5h bar, so icon and panel cannot disagree.
+- **The tray icon uses the same color rule** as the 5h bar, so icon and panel agree.
 
 ## Technical decisions
 
@@ -62,19 +69,19 @@
   - `BarModel` gains `double? Pace`.
   - Tests: pace at the start, middle and end of a window, past the reset, and unknown; level boundaries around the 10-point margin, at 100%, and without a pace; `BarModel` expectations in `AccountRowTests.cs`.
 
-- [ ] **2. Panel** — `src/ClaudeMeter/UI/MeterPanel.cs`, `src/ClaudeMeter/UI/FluentTheme.cs`
+- [x] **2. Panel** — `src/ClaudeMeter/UI/MeterPanel.cs`, `src/ClaudeMeter/UI/FluentTheme.cs`
   - `FluentTheme.Room` (OK green at 32% over the track color).
   - `BarRow` draws track, room, fill, tick; takes the color under the bar for the tick gaps (row fill or its hover tint).
 
-- [ ] **3. Bar animation** — `src/ClaudeMeter/Core/Glide.cs`, `MeterPanel.cs`, `NativeMethods.cs`
+- [x] **3. Bar animation** — `src/ClaudeMeter/Core/Glide.cs`, `MeterPanel.cs`, `NativeMethods.cs`
   - `Glide(From, To)` with `At(progress)` (ease-out cubic) and `Moves` (one point or more); tests.
   - Panel: glides per account and bar, started on open (from zero) and on a model change while visible (from the shown position); timer and partial invalidation as above.
 
-- [ ] **4. Tray icon** — `DisplayFormatter.Icon(state, now)` uses the 5h pace; `TrayApplicationContext` passes the time. Tests for the icon level with a pace.
+- [x] **4. Tray icon** — `DisplayFormatter.Icon(state, now)` uses the 5h pace; `TrayApplicationContext` passes the time. Tests for the icon level with a pace.
 
-- [ ] **5. Verification.** Full test suite; Release build without new warnings; screenshots of the real `MeterPanel` in a scratch harness: dark and light, fast / on pace / slow / limit / just reset / unknown / first minutes of a window / tick at both ends, hover, and frames of the open animation.
+- [x] **5. Verification.** Full test suite; Release build without new warnings; screenshots of the real `MeterPanel` in a scratch harness: dark and light, fast / on pace / slow / limit / just reset / unknown / first minutes of a window / tick at both ends, hover, and frames of the open animation.
 
-- [ ] **6. Docs.** `docs/MULTI-ACCOUNT-SPEC.md` (row description, thresholds, performance section), `README.md` features, `docs/aturan-desain.md`.
+- [x] **6. Docs.** `docs/MULTI-ACCOUNT-SPEC.md` (row description, thresholds, performance section), `README.md` features, `docs/aturan-desain.md`.
 
 ## Not in this plan
 
