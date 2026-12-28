@@ -137,4 +137,44 @@ public class DisplayFormatterTests
         Assert.Equal(TimeSpan.Zero, DisplayFormatter.UntilCountdownChanges([Now.AddMinutes(5)], Now));
         Assert.Equal(TimeSpan.FromMinutes(1), DisplayFormatter.UntilCountdownChanges([null, Now.AddSeconds(-30)], Now));
     }
+
+    [Theory]
+    [InlineData(300, 0.0)]
+    [InlineData(150, 0.5)]
+    [InlineData(0, 1.0)]
+    [InlineData(-10, 1.0)] // the reset has passed
+    [InlineData(330, 0.0)] // more than a whole window left
+    public void Pace_is_the_share_of_the_window_that_has_passed(int minutesLeft, double expected)
+    {
+        Assert.Equal(expected, DisplayFormatter.Pace(Now.AddMinutes(minutesLeft), TimeSpan.FromHours(5), Now));
+    }
+
+    [Fact]
+    public void Pace_is_unknown_without_a_reset_time()
+    {
+        Assert.Null(DisplayFormatter.Pace(null, TimeSpan.FromHours(5), Now));
+    }
+
+    [Theory]
+    [InlineData(60, 0.5, UsageLevel.Green)] // exactly 10 points over the pace
+    [InlineData(61, 0.5, UsageLevel.Yellow)]
+    [InlineData(9, 0.03, UsageLevel.Green)] // the first minutes of a window stay quiet
+    [InlineData(40, 0.03, UsageLevel.Yellow)]
+    [InlineData(85, 0.9, UsageLevel.Green)] // high, but slower than the pace
+    [InlineData(99, 0.5, UsageLevel.Yellow)]
+    [InlineData(100, 0.99, UsageLevel.Red)]
+    public void Level_follows_the_pace_when_it_is_known(int percent, double pace, UsageLevel expected)
+    {
+        Assert.Equal(expected, DisplayFormatter.LevelFor(percent, pace));
+    }
+
+    [Theory]
+    [InlineData(10, UsageLevel.Green)]
+    [InlineData(60, UsageLevel.Yellow)]
+    [InlineData(85, UsageLevel.Red)]
+    [InlineData(100, UsageLevel.Red)]
+    public void Level_follows_the_number_without_a_pace(int percent, UsageLevel expected)
+    {
+        Assert.Equal(expected, DisplayFormatter.LevelFor(percent, null));
+    }
 }

@@ -28,7 +28,9 @@ internal enum RowAction
 
 /// <param name="Countdown">Time left until the reset; the panel shows this or <paramref name="ResetDate"/>.</param>
 /// <param name="Inferred">The window reset after the data was fetched: shown as ≈0%.</param>
-internal sealed record BarModel(string Label, string Percent, string Countdown, string ResetDate, double Fraction, UsageLevel Level, bool Inferred);
+/// <param name="Pace">Where <paramref name="Fraction"/> would be now with an even spend until the reset; null if unknown.</param>
+internal sealed record BarModel(
+    string Label, string Percent, string Countdown, string ResetDate, double Fraction, UsageLevel Level, bool Inferred, double? Pace);
 
 internal sealed record AccountRowModel(
     AccountKey Key, string Email, string? Plan, bool IsActive, RowAction Action,
@@ -41,11 +43,35 @@ internal static class DisplayFormatter
 {
     private const string Unknown = "—";
 
+    /// <summary>Usage may run this many points ahead of the pace before it counts as fast.</summary>
+    private const int PaceMargin = 10;
+
+    private static readonly TimeSpan FiveHours = TimeSpan.FromHours(5);
+    private static readonly TimeSpan SevenDays = TimeSpan.FromDays(7);
+
     /// <summary>Based on the displayed (rounded) percentage so number and color always agree.</summary>
     public static UsageLevel LevelFor(int percent) =>
         percent >= 80 ? UsageLevel.Red
         : percent >= 50 ? UsageLevel.Yellow
         : UsageLevel.Green;
+
+    /// <summary>
+    /// With a known <paramref name="pace"/> the level tells how fast the allowance goes: red at the limit, yellow
+    /// when usage runs more than <see cref="PaceMargin"/> points ahead of the pace, else green. The fixed margin
+    /// also keeps the first minutes of a window quiet. Without a pace the number alone decides.
+    /// </summary>
+    public static UsageLevel LevelFor(int percent, double? pace) =>
+        percent >= 100 ? UsageLevel.Red
+        : pace is not double even ? LevelFor(percent)
+        : percent > even * 100 + PaceMargin ? UsageLevel.Yellow
+        : UsageLevel.Green;
+
+    /// <summary>
+    /// The share of the window that has passed (0–1): where usage would be now if the allowance were spent evenly
+    /// until the reset. Null without a reset time.
+    /// </summary>
+    public static double? Pace(DateTimeOffset? resetsAt, TimeSpan window, DateTimeOffset now) =>
+        resetsAt is { } at ? Math.Clamp(1 - (at - now) / window, 0, 1) : null;
 
     public static IconFace Icon(UsageState state)
     {
@@ -81,8 +107,8 @@ internal static class DisplayFormatter
 
         return new AccountRowModel(
             view.Key, view.Email, PlanBadge(view.Plan), view.IsActive, action,
-            Bar("5h", usage.Snapshot?.FiveHour, usage.LastUpdated, zone, now, culture),
-            Bar("7d", usage.Snapshot?.SevenDay, usage.LastUpdated, zone, now, culture),
+            Bar("5h", usage.Snapshot?.FiveHour, FiveHours, usage.LastUpdated, zone, now, culture),
+            Bar("7d", usage.Snapshot?.SevenDay, SevenDays, usage.LastUpdated, zone, now, culture),
             status, tone,
             view.Login.Expired ? "" : view.Login.Text, view.Login.Tone);
     }
@@ -141,18 +167,19 @@ internal static class DisplayFormatter
         error is "network error" or "timeout" ? "Offline" : Capitalize(error ?? "error");
 
     /// <summary>A reset that passed after the data was fetched is shown as ≈0% with "reset".</summary>
-    private static BarModel Bar(string label, UsageWindow? window, DateTimeOffset? fetchedAt, TimeZoneInfo zone, DateTimeOffset now, CultureInfo culture)
+    private static BarModel Bar(
+        string label, UsageWindow? window, TimeSpan length, DateTimeOffset? fetchedAt, TimeZoneInfo zone, DateTimeOffset now, CultureInfo culture)
     {
         if (window?.ResetsAt is { } resetsAt && resetsAt <= now && (fetchedAt is null || fetchedAt < resetsAt))
-            return new BarModel(label, "≈0%", "reset", "reset", 0, UsageLevel.Green, Inferred: true);
+            return new BarModel(label, "≈0%", "reset", "reset", 0, UsageLevel.Green, Inferred: true, Pace: null);
 
         var countdown = window?.ResetsAt is { } at ? Countdown(at - now) : Unknown;
         var date = ResetDate(window?.ResetsAt, zone, now, culture);
         if (Round(window?.Utilization) is not int percent)
-            return new BarModel(label, Unknown, countdown, date, 0, UsageLevel.Unknown, false);
+            return new BarModel(label, Unknown, countdown, date, 0, UsageLevel.Unknown, false, Pace: null);
 
-        var level = percent >= 100 ? UsageLevel.Red : LevelFor(percent);
-        return new BarModel(label, $"{percent}%", countdown, date, Math.Clamp(window!.Utilization!.Value / 100, 0, 1), level, false);
+        var pace = Pace(window!.ResetsAt, length, now);
+        return new BarModel(label, $"{percent}%", countdown, date, Math.Clamp(window.Utilization!.Value / 100, 0, 1), LevelFor(percent, pace), false, pace);
     }
 
     /// <summary>The two largest units, rounded down: "6d 23h", "4h 12m", "12m", or "&lt;1m".</summary>

@@ -17,18 +17,19 @@
 | Step | Status | Commit |
 |---|---|---|
 | 0. Branch and plan in repo | done | (this commit) |
-| 1. Core pace and level | pending | |
+| 1. Core pace and level | done | (this commit) |
 | 2. Panel: tick, room and pace color | pending | |
 | 3. Bar animation | pending | |
 | 4. Tray icon color | pending | |
 | 5. Verification | pending | |
 | 6. Docs | pending | |
 
-**Next step:** 1. Core pace and level.
+**Next step:** 2. Panel: tick, room and pace color.
 
 **Decisions and findings during implementation** (append, newest last, one line each with date):
 
 - 2026-12-28: Work happens on branch `radit/pace-marker`; no merge and no push without asking.
+- 2026-12-28: Step 1: complete, full suite 288/288. The 5h test fixture now resets 2h 30m ahead; before it sat 5h 30m ahead, more than a whole window.
 
 ---
 
@@ -55,7 +56,7 @@
 
 - [x] **0. Branch and plan in repo.** `git switch -c radit/pace-marker`; add this file; commit.
 
-- [ ] **1. Core pace and level, test first** — `src/ClaudeMeter/Core/DisplayFormatter.cs`
+- [x] **1. Core pace and level, test first** — `src/ClaudeMeter/Core/DisplayFormatter.cs`
   - New `Pace(DateTimeOffset? resetsAt, TimeSpan window, DateTimeOffset now)`.
   - New `LevelFor(int percent, double? pace)` with the rules above; the one-argument `LevelFor` stays as the fallback.
   - `BarModel` gains `double? Pace`.

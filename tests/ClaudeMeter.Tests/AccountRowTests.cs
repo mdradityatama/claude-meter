@@ -12,7 +12,7 @@ public class AccountRowTests
     private static readonly LoginInfo Valid = new("Login valid 13 days", Tone.Muted, false);
 
     private static readonly UsageSnapshot Snapshot = new(
-        new UsageWindow(42, new DateTimeOffset(2026, 9, 29, 7, 30, 0, TimeSpan.Zero)),
+        new UsageWindow(42, new DateTimeOffset(2026, 9, 29, 4, 30, 0, TimeSpan.Zero)),
         new UsageWindow(81.6, new DateTimeOffset(2026, 10, 6, 0, 0, 0, TimeSpan.Zero)));
 
     private static AccountView View(
@@ -30,8 +30,8 @@ public class AccountRowTests
 
         Assert.Equal(RowAction.Active, row.Action);
         Assert.Equal(("Live · updated 09:00", Tone.Muted), (row.Status, row.StatusTone));
-        Assert.Equal(new BarModel("5h", "42%", "5h 30m", "14:30", 0.42, UsageLevel.Green, false), row.FiveHour);
-        Assert.Equal(new BarModel("7d", "82%", "6d 22h", "6 Oct 07:00", 0.816, UsageLevel.Red, false), row.SevenDay);
+        Assert.Equal(new BarModel("5h", "42%", "2h 30m", "11:30", 0.42, UsageLevel.Green, false, 0.5), row.FiveHour);
+        Assert.Equal(new BarModel("7d", "82%", "6d 22h", "6 Oct 07:00", 0.816, UsageLevel.Yellow, false, 1 - 166.0 / 168), row.SevenDay);
         Assert.Equal(("Login valid 13 days", Tone.Muted), (row.Login, row.LoginTone));
         Assert.Equal("Pro", row.Plan);
     }
@@ -65,7 +65,7 @@ public class AccountRowTests
         UsageState FetchedAt(DateTimeOffset fetched, DateTimeOffset resetsAt) =>
             new(UsageStatus.Ok, new UsageSnapshot(new UsageWindow(42, resetsAt), null), fetched, null);
 
-        Assert.Equal(new BarModel("5h", "≈0%", "reset", "reset", 0, UsageLevel.Green, true), Row(View(FetchedAt(Now.AddMinutes(-9), Now))).FiveHour);
+        Assert.Equal(new BarModel("5h", "≈0%", "reset", "reset", 0, UsageLevel.Green, true, null), Row(View(FetchedAt(Now.AddMinutes(-9), Now))).FiveHour);
         Assert.False(Row(View(FetchedAt(Now.AddMinutes(-9), Now.AddSeconds(1)))).FiveHour.Inferred);
         Assert.False(Row(View(FetchedAt(Now, Now))).FiveHour.Inferred);
     }
@@ -75,13 +75,21 @@ public class AccountRowTests
     {
         var usage = new UsageState(UsageStatus.Ok, new UsageSnapshot(new UsageWindow(130, null), null), Now, null);
 
-        Assert.Equal(new BarModel("5h", "130%", "—", "—", 1, UsageLevel.Red, false), Row(View(usage)).FiveHour);
+        Assert.Equal(new BarModel("5h", "130%", "—", "—", 1, UsageLevel.Red, false, null), Row(View(usage)).FiveHour);
+    }
+
+    [Fact]
+    public void Unknown_usage_with_a_reset_time_has_no_pace()
+    {
+        var usage = new UsageState(UsageStatus.Ok, new UsageSnapshot(new UsageWindow(null, Now.AddHours(2)), null), Now, null);
+
+        Assert.Null(Row(View(usage)).FiveHour.Pace);
     }
 
     [Fact]
     public void Unknown_usage_shows_dashes()
     {
-        Assert.Equal(new BarModel("7d", "—", "—", "—", 0, UsageLevel.Unknown, false), Row(View(UsageState.Initial)).SevenDay);
+        Assert.Equal(new BarModel("7d", "—", "—", "—", 0, UsageLevel.Unknown, false, null), Row(View(UsageState.Initial)).SevenDay);
     }
 
     [Fact]
