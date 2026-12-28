@@ -37,6 +37,7 @@
 - 2026-12-28: Ruling: the pace is taken at the current time, while the usage is the last fetched one. For a live account that favors "under pace" by at most 3 points on the 5h bar, inside the 10-point margin. For an account that is not live the tick shows today's pace against the last known usage, and the status line gives its age — cost if wrong: an account used elsewhere looks slower than it is until its next fetch.
 - 2026-12-28: Step 5: Full suite 303/303, Release build 0 warnings. Screenshots of the real `MeterPanel` in a scratch harness: dark and light; fast, on pace, slow, limit, over 100%, just reset, unknown usage, no reset time, first and last minute of a window, hover; frames of the open animation and of a change; 125%, 150% and 200% scale (DPI set by hand in the harness). Not verified: a run of the real app, the tray icon on the taskbar, and the switch "Animation effects" off.
 - 2026-12-28: Step 6: complete (README, both specs, `docs/aturan-desain.md`).
+- 2026-12-28: Added at the user's request: a click on Refresh replays the opening animation. The bars grow from zero at the click, not when the data arrives, because that is also the order on open: last known values first, then a move to the new ones. Automatic polls do not replay it. Checked by clicking the button in the real `MeterPanel` in a scratch harness; full suite 303/303, Release build 0 warnings. The user tried it in the real app and approved it.
 
 ---
 

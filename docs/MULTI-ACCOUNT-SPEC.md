@@ -237,7 +237,7 @@ Follow the approved mockup. Windows 11 native look, performance first.
 - One window, fully owner-drawn in a single paint pass; no child controls (the `LinkLabel`s go away). Own hit-testing for buttons.
 - Repaint only on data change or when the hovered/pressed control changes. Exceptions: the refresh progress ring repaints its own button (16 ms timer) while a refresh runs and the ring is on screen, and the bar animation below repaints the meter areas.
 - Fonts, brushes and measurements cached per DPI and theme.
-- No animation of the window itself. The bars animate (confirmed by the user on 2026-12-28): when the panel opens, fill and tick grow from zero in 250 ms (ease-out); when values change while the panel is visible, they move from the shown place to the new one. Texts show their final value at once. A 16 ms timer runs only while bars move, changes under one point of a bar snap, and nothing animates when Windows "Animation effects" is off.
+- No animation of the window itself. The bars animate (confirmed by the user on 2026-12-28): when the panel opens and when Refresh is clicked, fill and tick grow from zero in 250 ms (ease-out); when values change while the panel is visible, they move from the shown place to the new one. Texts show their final value at once. A 16 ms timer runs only while bars move, changes under one point of a bar snap, and nothing animates when Windows "Animation effects" is off.
 - Keyboard navigation is out of scope (the panel never takes focus).
 
 ## Security (non-negotiable)

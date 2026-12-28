@@ -127,7 +127,7 @@ internal sealed class MeterPanel : Form
         Relayout();
         if (Visible)
             return;
-        AimBars(opening: true);
+        AimBars(fromZero: true);
         Show();
     }
 
@@ -136,7 +136,7 @@ internal sealed class MeterPanel : Form
         _model = model;
         if (_confirming is { } key && !model.SettingsRows.Any(r => r.Key == key))
             _confirming = null;
-        AimBars(opening: false);
+        AimBars(fromZero: false);
         Relayout();
     }
 
@@ -260,6 +260,8 @@ internal sealed class MeterPanel : Form
                 Raise(new PanelAction.Remove(hit.Key!.Value));
                 break;
             case HitKind.Refresh:
+                // The bars grow again as on open; values that arrive meanwhile move on from there.
+                AimBars(fromZero: true);
                 Raise(new PanelAction.Refresh());
                 break;
             case HitKind.Pin:
@@ -350,13 +352,14 @@ internal sealed class MeterPanel : Form
     private double GlideProgress => _glideTimer.Enabled ? (Environment.TickCount64 - _glideStartedAt) / (double)GlideMs : 1;
 
     /// <summary>
-    /// Sets where every bar is heading. On open the bars start from zero; on a change while they are on screen they
-    /// start from where they are shown now. Otherwise, and when Windows has animations off, they are there at once.
+    /// Sets where every bar is heading. On open and on a refresh click the bars start from zero; on a change while
+    /// they are on screen they start from where they are shown now. Otherwise, and when Windows has animations off,
+    /// they are there at once.
     /// </summary>
-    private void AimBars(bool opening)
+    private void AimBars(bool fromZero)
     {
         var progress = GlideProgress;
-        var animate = (opening || Visible) && !_settings && NativeMethods.AnimationsEnabled;
+        var animate = (fromZero || Visible) && !_settings && NativeMethods.AnimationsEnabled;
         var shown = _glides.ToDictionary(g => g.Key, g => (Fill: g.Value.Fill.At(progress), Pace: g.Value.Pace?.At(progress)));
         var moves = false;
         _glides.Clear();
@@ -380,7 +383,7 @@ internal sealed class MeterPanel : Form
         {
             // A bar that was not on screen before has nothing to move from.
             var (fromFill, fromPace) = (bar.Fraction, bar.Pace);
-            if (animate && opening)
+            if (animate && fromZero)
                 (fromFill, fromPace) = (0, 0);
             else if (animate && shown.TryGetValue((key, index), out var was))
                 (fromFill, fromPace) = was;

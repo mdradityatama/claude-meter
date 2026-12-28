@@ -13,4 +13,5 @@ Aturan tampilan yang dipilih atau dikoreksi Radit, dengan alasan dan tanggalnya.
 ## Animasi
 
 - **Hanya batang yang bergerak.** Saat panel dibuka, isi dan garis patokan tumbuh dari nol selama seperempat detik. Saat angka berubah, batang bergerak dari posisi lama ke posisi baru. Angka persen dan sisa waktu langsung tampil pada nilai akhirnya, supaya membaca tidak tertunda. Jendela panel sendiri tidak dianimasikan. Radit memilih ini sesudah tahu bebannya: panel digambar ulang selama animasi berjalan. (28 Des 2026)
+- **Refresh memutar animasi yang sama seperti saat panel dibuka.** Begitu tombol refresh diklik, batang tumbuh lagi dari nol ke angka terakhir. Kalau data baru datang, batang bergeser dari posisinya saat itu. Pengecekan otomatis tiap 10 menit tidak memutarnya. Alasan: Radit ingin refresh terasa seperti aplikasi baru dibuka; sebelumnya batang diam kalau angkanya sama. (28 Des 2026)
 - **Animasi mengikuti pengaturan Windows.** Kalau "Animation effects" dimatikan, batang langsung tampil di posisinya. (28 Des 2026)
