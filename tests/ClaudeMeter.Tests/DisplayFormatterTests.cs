@@ -36,15 +36,15 @@ public class DisplayFormatterTests
     [InlineData(130.0, "F", UsageLevel.Red)]
     public void Icon_uses_rounded_five_hour_value(double utilization, string text, UsageLevel level)
     {
-        Assert.Equal(new IconFace(text, level), DisplayFormatter.Icon(Ok(utilization)));
+        Assert.Equal(new IconFace(text, level), DisplayFormatter.Icon(Ok(utilization), Now));
     }
 
     [Fact]
     public void Icon_is_dash_when_utilization_unknown()
     {
-        Assert.Equal(new IconFace("—", UsageLevel.Unknown), DisplayFormatter.Icon(Ok(null)));
-        Assert.Equal(new IconFace("—", UsageLevel.Unknown), DisplayFormatter.Icon(new UsageState(UsageStatus.Ok, new UsageSnapshot(null, null), Now, null)));
-        Assert.Equal(new IconFace("—", UsageLevel.Unknown), DisplayFormatter.Icon(UsageState.Initial));
+        Assert.Equal(new IconFace("—", UsageLevel.Unknown), DisplayFormatter.Icon(Ok(null), Now));
+        Assert.Equal(new IconFace("—", UsageLevel.Unknown), DisplayFormatter.Icon(new UsageState(UsageStatus.Ok, new UsageSnapshot(null, null), Now, null), Now));
+        Assert.Equal(new IconFace("—", UsageLevel.Unknown), DisplayFormatter.Icon(UsageState.Initial, Now));
     }
 
     [Theory]
@@ -52,14 +52,14 @@ public class DisplayFormatterTests
     [InlineData(UsageStatus.NoCredentials)]
     public void Icon_is_bang_for_auth_problems_even_with_old_data(UsageStatus status)
     {
-        Assert.Equal(new IconFace("!", UsageLevel.Error), DisplayFormatter.Icon(Ok(42) with { Status = status }));
+        Assert.Equal(new IconFace("!", UsageLevel.Error), DisplayFormatter.Icon(Ok(42) with { Status = status }, Now));
     }
 
     [Fact]
     public void Icon_is_bang_on_error_without_data_and_keeps_number_when_stale()
     {
-        Assert.Equal(new IconFace("!", UsageLevel.Error), DisplayFormatter.Icon(UsageState.Initial with { Status = UsageStatus.Error, Error = "network error" }));
-        Assert.Equal(new IconFace("42", UsageLevel.Green), DisplayFormatter.Icon(Ok(42) with { Status = UsageStatus.Error, Error = "network error" }));
+        Assert.Equal(new IconFace("!", UsageLevel.Error), DisplayFormatter.Icon(UsageState.Initial with { Status = UsageStatus.Error, Error = "network error" }, Now));
+        Assert.Equal(new IconFace("42", UsageLevel.Green), DisplayFormatter.Icon(Ok(42) with { Status = UsageStatus.Error, Error = "network error" }, Now));
     }
 
     [Fact]
@@ -176,5 +176,17 @@ public class DisplayFormatterTests
     public void Level_follows_the_number_without_a_pace(int percent, UsageLevel expected)
     {
         Assert.Equal(expected, DisplayFormatter.LevelFor(percent, null));
+    }
+
+    [Theory]
+    [InlineData(60, 150, "60", UsageLevel.Green)] // half the window gone, 10 points over the pace
+    [InlineData(70, 150, "70", UsageLevel.Yellow)]
+    [InlineData(85, 15, "85", UsageLevel.Green)] // high, but the reset is 15 minutes away
+    [InlineData(100, 15, "F", UsageLevel.Red)]
+    public void Icon_color_follows_the_five_hour_pace(double utilization, int minutesLeft, string text, UsageLevel level)
+    {
+        var state = new UsageState(UsageStatus.Ok, new UsageSnapshot(new UsageWindow(utilization, Now.AddMinutes(minutesLeft)), null), Now, null);
+
+        Assert.Equal(new IconFace(text, level), DisplayFormatter.Icon(state, Now));
     }
 }

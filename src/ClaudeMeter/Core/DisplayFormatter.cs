@@ -73,18 +73,20 @@ internal static class DisplayFormatter
     public static double? Pace(DateTimeOffset? resetsAt, TimeSpan window, DateTimeOffset now) =>
         resetsAt is { } at ? Math.Clamp(1 - (at - now) / window, 0, 1) : null;
 
-    public static IconFace Icon(UsageState state)
+    /// <summary>The 5-hour usage of the active account, colored like its bar in the panel.</summary>
+    public static IconFace Icon(UsageState state, DateTimeOffset now)
     {
         if (state.Status is UsageStatus.TokenExpired or UsageStatus.NoCredentials
             || (state.Status == UsageStatus.Error && state.Snapshot is null))
             return new IconFace("!", UsageLevel.Error);
 
-        if (Round(state.Snapshot?.FiveHour?.Utilization) is not int percent)
+        var window = state.Snapshot?.FiveHour;
+        if (Round(window?.Utilization) is not int percent)
             return new IconFace(Unknown, UsageLevel.Unknown);
 
         return percent >= 100
             ? new IconFace("F", UsageLevel.Red)
-            : new IconFace(percent.ToString(CultureInfo.InvariantCulture), LevelFor(percent));
+            : new IconFace(percent.ToString(CultureInfo.InvariantCulture), LevelFor(percent, Pace(window!.ResetsAt, FiveHours, now)));
     }
 
     /// <param name="culture">Gives the month names of reset dates.</param>

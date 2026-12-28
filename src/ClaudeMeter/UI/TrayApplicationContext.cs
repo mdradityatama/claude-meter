@@ -120,11 +120,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void UpdateTray()
     {
-        var previous = _icon;
-        _icon = TrayIconRenderer.Render(DisplayFormatter.Icon(_runtime.ActiveUsage));
-        _notifyIcon.Icon = _icon;
-        previous?.Dispose();
-
+        UpdateIcon();
         if (_panel.Visible)
         {
             _panel.SetModel(CurrentModel());
@@ -132,8 +128,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    /// <summary>The icon's color follows the pace, which moves with time, so it is drawn again with every panel update.</summary>
+    private void UpdateIcon()
+    {
+        var previous = _icon;
+        _icon = TrayIconRenderer.Render(DisplayFormatter.Icon(_runtime.ActiveUsage, DateTimeOffset.Now));
+        _notifyIcon.Icon = _icon;
+        previous?.Dispose();
+    }
+
     private void OnCountdownTick(object? sender, EventArgs e)
     {
+        UpdateIcon();
         _panel.SetModel(CurrentModel());
         ScheduleCountdownTick();
     }
@@ -230,6 +236,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void ShowPanel(Rectangle icon)
     {
+        UpdateIcon();
         _panel.SetModel(CurrentModel());
         _panel.ShowAt(icon);
     }
