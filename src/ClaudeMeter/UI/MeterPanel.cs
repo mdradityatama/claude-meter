@@ -35,7 +35,8 @@ internal abstract record PanelAction
 /// <summary>
 /// The tray flyout: every account with usage bars, plus a settings view. One window, fully owner-drawn in a
 /// single pass with its own hit-testing; it never takes focus. Repaints only on data (including the tray's update
-/// when a countdown ticks), theme, DPI or hover changes, plus the refresh button's progress ring while a refresh runs.
+/// when a countdown ticks), theme, DPI or hover changes, plus the refresh button's progress ring while a refresh runs
+/// and the meters for a quarter of a second while their bars move.
 /// </summary>
 internal sealed class MeterPanel : Form
 {
@@ -47,6 +48,7 @@ internal sealed class MeterPanel : Form
     private const int LogicalWidth = 360;
     private const int HeaderHeight = 48;
     private const int Gap = 8;
+    private const int GlideMs = 250;
 
     private const string GlyphRefresh = "";
     private const string GlyphSettings = "";
@@ -66,6 +68,10 @@ internal sealed class MeterPanel : Form
     private readonly Dictionary<Color, Pen> _pens = [];
     // Runs only while a refresh is in progress and the ring is on screen; each tick repaints the ring alone.
     private readonly System.Windows.Forms.Timer _spinTimer = new() { Interval = 16 };
+    // Runs only while bars are moving on screen; each tick repaints the meter areas alone.
+    private readonly System.Windows.Forms.Timer _glideTimer = new() { Interval = 16 };
+    private readonly Dictionary<(AccountKey Key, int Bar), (Glide Fill, Glide? Pace)> _glides = [];
+    private readonly List<Rectangle> _meters = [];
     private FluentTheme _theme = SystemTheme.Current;
     private PanelFonts _fonts;
     private MeterPanelModel? _model;
@@ -78,6 +84,7 @@ internal sealed class MeterPanel : Form
     private int _contentHeight;
     private Rectangle _refreshButton;
     private long _spinStartedAt;
+    private long _glideStartedAt;
     // One width for both views, so the meters keep their length on a switch; 0 until measured for the current DPI.
     private int _resetColumnWidth;
     // The culture the width was measured for; the rows take their month names from the current culture too.
@@ -93,6 +100,7 @@ internal sealed class MeterPanel : Form
         BackColor = _theme.Background;
         _fonts = new PanelFonts(DeviceDpi / 96f);
         _spinTimer.Tick += (_, _) => Invalidate(_refreshButton);
+        _glideTimer.Tick += OnGlideTick;
     }
 
     public event EventHandler<PanelAction>? ActionRequested;
@@ -117,8 +125,10 @@ internal sealed class MeterPanel : Form
     {
         _icon = icon;
         Relayout();
-        if (!Visible)
-            Show();
+        if (Visible)
+            return;
+        AimBars(opening: true);
+        Show();
     }
 
     public void SetModel(MeterPanelModel model)
@@ -126,6 +136,7 @@ internal sealed class MeterPanel : Form
         _model = model;
         if (_confirming is { } key && !model.SettingsRows.Any(r => r.Key == key))
             _confirming = null;
+        AimBars(opening: false);
         Relayout();
     }
 
@@ -157,6 +168,8 @@ internal sealed class MeterPanel : Form
     {
         base.OnVisibleChanged(e);
         UpdateSpinTimer();
+        if (!Visible)
+            _glideTimer.Stop();
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
@@ -333,6 +346,60 @@ internal sealed class MeterPanel : Form
         }
     }
 
+    /// <summary>How far the moving bars are, 0–1; 1 when nothing moves.</summary>
+    private double GlideProgress => _glideTimer.Enabled ? (Environment.TickCount64 - _glideStartedAt) / (double)GlideMs : 1;
+
+    /// <summary>
+    /// Sets where every bar is heading. On open the bars start from zero; on a change while they are on screen they
+    /// start from where they are shown now. Otherwise, and when Windows has animations off, they are there at once.
+    /// </summary>
+    private void AimBars(bool opening)
+    {
+        var progress = GlideProgress;
+        var animate = (opening || Visible) && !_settings && NativeMethods.AnimationsEnabled;
+        var shown = _glides.ToDictionary(g => g.Key, g => (Fill: g.Value.Fill.At(progress), Pace: g.Value.Pace?.At(progress)));
+        var moves = false;
+        _glides.Clear();
+        foreach (var row in _model?.Rows ?? [])
+        {
+            Aim(row.Key, 0, row.FiveHour);
+            Aim(row.Key, 1, row.SevenDay);
+        }
+
+        if (moves)
+        {
+            _glideStartedAt = Environment.TickCount64;
+            _glideTimer.Start();
+        }
+        else
+        {
+            _glideTimer.Stop();
+        }
+
+        void Aim(AccountKey key, int index, BarModel bar)
+        {
+            // A bar that was not on screen before has nothing to move from.
+            var (fromFill, fromPace) = (bar.Fraction, bar.Pace);
+            if (animate && opening)
+                (fromFill, fromPace) = (0, 0);
+            else if (animate && shown.TryGetValue((key, index), out var was))
+                (fromFill, fromPace) = was;
+
+            var fill = new Glide(fromFill, bar.Fraction);
+            Glide? pace = bar.Pace is double to ? new Glide(fromPace ?? to, to) : null;
+            moves |= fill.Moves || pace?.Moves == true;
+            _glides[(key, index)] = (fill, pace);
+        }
+    }
+
+    private void OnGlideTick(object? sender, EventArgs e)
+    {
+        if (GlideProgress >= 1)
+            _glideTimer.Stop();
+        foreach (var meters in _meters)
+            Invalidate(meters);
+    }
+
     /// <summary>
     /// Single pass used both to measure (g == null) and to paint, so layout and drawing cannot drift apart.
     /// The body scrolls under a fixed header. Returns the full content height.
@@ -340,6 +407,7 @@ internal sealed class MeterPanel : Form
     private int LayOut(Graphics? g)
     {
         _hits.Clear();
+        _meters.Clear();
         var width = Scale(LogicalWidth);
         var header = Scale(HeaderHeight);
         int body;
@@ -456,10 +524,14 @@ internal sealed class MeterPanel : Form
         var meters = new Rectangle(x + Scale(8), gridTop - Scale(3), w - Scale(16), Scale(38 + 6));
         var metersHit = new Hit(HitKind.ResetDisplay, row.Key);
         AddHit(meters, metersHit);
+        _meters.Add(meters);
+        var under = row.IsActive ? _theme.RowActive : _theme.RowFill;
+        if (_hover == metersHit)
+            under = _theme.SubtleOver(under, _pressed == metersHit);
         if (g is not null && _hover == metersHit)
-            FillRound(g, _theme.SubtleOver(row.IsActive ? _theme.RowActive : _theme.RowFill, _pressed == metersHit), meters, Scale(4));
-        BarRow(g, row.FiveHour, left, gridTop, right - left);
-        BarRow(g, row.SevenDay, left, gridTop + Scale(22), right - left);
+            FillRound(g, under, meters, Scale(4));
+        BarRow(g, row.FiveHour, (row.Key, 0), left, gridTop, right - left, under);
+        BarRow(g, row.SevenDay, (row.Key, 1), left, gridTop + Scale(22), right - left, under);
 
         var statusTop = gridTop + Scale(38 + 6);
         var loginWidth = 0;
@@ -491,7 +563,8 @@ internal sealed class MeterPanel : Form
         return left - Scale(6);
     }
 
-    private void BarRow(Graphics? g, BarModel bar, int x, int y, int w)
+    /// <param name="under">The color behind the bar, for the gaps beside the pace tick.</param>
+    private void BarRow(Graphics? g, BarModel bar, (AccountKey Key, int Bar) id, int x, int y, int w, Color under)
     {
         var row = Scale(16);
         var label = new Rectangle(x, y, Scale(20), row);
@@ -503,9 +576,31 @@ internal sealed class MeterPanel : Form
         Write(g, bar.Label, _fonts.Small, _theme.Text2, label, TextFormatFlags.VerticalCenter);
         if (g is not null)
         {
+            // While the bars move, fill and tick are drawn where they are on the way; the texts show the final values.
+            var progress = GlideProgress;
+            var (fraction, pace) = _glides.TryGetValue(id, out var glide)
+                ? (glide.Fill.At(progress), glide.Pace?.At(progress))
+                : (bar.Fraction, bar.Pace);
+            var half = Scale(1);
+            var filled = fraction > 0 ? Math.Max(Scale(4), (int)Math.Round(track.Width * fraction)) : 0;
+            // The pace tick: where the fill would end now with an even spend until the reset. It stays whole at both ends.
+            int? tick = pace is double even ? track.X + Math.Clamp((int)Math.Round(track.Width * even), half, track.Width - half) : null;
+
             FillRound(g, _theme.Track, track, Scale(2));
-            if (bar.Fraction > 0)
-                FillRound(g, _theme.ForLevel(bar.Level), track with { Width = Math.Max(Scale(4), (int)Math.Round(track.Width * bar.Fraction)) }, Scale(2));
+            // Room: allowance that could have been used by now.
+            if (tick is { } end && end - track.X > filled)
+                FillRound(g, _theme.Room, track with { Width = end - track.X }, Scale(2));
+            if (filled > 0)
+                FillRound(g, _theme.ForLevel(bar.Level), track with { Width = filled }, Scale(2));
+            if (tick is { } at)
+            {
+                var mark = new Rectangle(at - half, y + (row - Scale(10)) / 2, half * 2, Scale(10));
+                // A sliver of the row color on each side keeps the tick readable on any fill. Near either end it
+                // would cut the bar into a dot, so it is left out there.
+                if (at - track.X >= Scale(8) && track.Right - at >= Scale(8))
+                    FillCrisp(g, under, Rectangle.Inflate(mark, half, 0));
+                FillCrisp(g, _theme.Text, mark);
+            }
         }
 
         Write(g, bar.Percent, _fonts.SmallSemibold, bar.Inferred ? _theme.Text3 : _theme.Text, percent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
@@ -714,6 +809,14 @@ internal sealed class MeterPanel : Form
     private void FillRound(Graphics g, Color color, Rectangle bounds, int radius) =>
         g.FillRoundedRectangle(Brush(color), bounds, new Size(radius * 2, radius * 2));
 
+    /// <summary>A rectangle on exact pixels; the anti-aliased fill would blur its edges by half a pixel.</summary>
+    private void FillCrisp(Graphics g, Color color, Rectangle bounds)
+    {
+        g.SmoothingMode = SmoothingMode.None;
+        g.FillRectangle(Brush(color), bounds);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+    }
+
     private void DrawRound(Graphics g, Color color, Rectangle bounds, int radius) =>
         g.DrawRoundedRectangle(Pen(color), bounds with { Width = bounds.Width - 1, Height = bounds.Height - 1 }, new Size(radius * 2, radius * 2));
 
@@ -758,6 +861,7 @@ internal sealed class MeterPanel : Form
         if (disposing)
         {
             _spinTimer.Dispose();
+            _glideTimer.Dispose();
             _fonts.Dispose();
             ClearPaintCache();
         }

@@ -9,6 +9,10 @@ internal static class NativeMethods
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWA_BORDER_COLOR = 34;
     public const int DWMWCP_ROUND = 2;
+    private const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+
+    /// <summary>The Windows setting "Animation effects"; taken as on when it cannot be read.</summary>
+    public static bool AnimationsEnabled => !SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, out var enabled, 0) || enabled;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct NOTIFYICONIDENTIFIER
@@ -43,4 +47,8 @@ internal static class NativeMethods
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint action, uint param, [MarshalAs(UnmanagedType.Bool)] out bool value, uint winIni);
 }

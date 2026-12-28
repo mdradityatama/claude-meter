@@ -17,6 +17,7 @@ internal sealed record FluentTheme(
     Color RowActive,
     Color Badge,
     Color Track,
+    Color Room,
     Color ButtonFill,
     Color ButtonHover,
     Color ButtonPressed,
@@ -33,6 +34,9 @@ internal sealed record FluentTheme(
 {
     private static readonly Color DarkAccent = Color.FromArgb(0x60, 0xCD, 0xFF);
     private static readonly Color LightAccent = Color.FromArgb(0x00, 0x5F, 0xB8);
+
+    /// <summary><see cref="Room"/> is the OK color at this opacity over the track.</summary>
+    private const double RoomAlpha = 0.32;
 
     public static FluentTheme Create(bool dark, Color? systemAccent)
     {
@@ -53,6 +57,7 @@ internal sealed record FluentTheme(
                 RowActive: Mix(white, 0.085, bg),
                 Badge: Mix(white, 0.09, bg),
                 Track: Mix(white, 0.14, bg),
+                Room: Mix(Color.FromArgb(0x6C, 0xCB, 0x5F), RoomAlpha, Mix(white, 0.14, bg)),
                 ButtonFill: buttonFill,
                 ButtonHover: Mix(white, 0.04, buttonFill),
                 ButtonPressed: Mix(black, 0.06, buttonFill),
@@ -82,6 +87,7 @@ internal sealed record FluentTheme(
                 RowActive: Mix(white, 0.92, bg),
                 Badge: Mix(black, 0.06, bg),
                 Track: Mix(black, 0.10, bg),
+                Room: Mix(Color.FromArgb(0x0F, 0x7B, 0x0F), RoomAlpha, Mix(black, 0.10, bg)),
                 ButtonFill: buttonFill,
                 ButtonHover: Mix(black, 0.03, buttonFill),
                 ButtonPressed: Mix(black, 0.06, buttonFill),
@@ -98,7 +104,7 @@ internal sealed record FluentTheme(
         }
     }
 
-    /// <summary>Bar fill: under 50 OK, 50–79 caution, 80 and above critical.</summary>
+    /// <summary>Bar fill: OK on or under the pace, caution when faster, critical at the limit.</summary>
     public Color ForLevel(UsageLevel level) => level switch
     {
         UsageLevel.Green => Ok,
