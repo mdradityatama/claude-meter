@@ -21,10 +21,12 @@
 | 2. Panel: tick, room and pace color | done | 7a59676 |
 | 3. Bar animation | done | 7a59676 |
 | 4. Tray icon color | done | 9625865 |
-| 5. Verification | done; run of the real app not done | (this commit) |
-| 6. Docs | done | (this commit) |
+| 5. Verification | done; the user tried the real app | bea89aa |
+| 6. Docs | done | bea89aa |
+| 7. Refresh replays the opening animation | done | 6a05894 |
+| 8. Merge | done | (this commit) |
 
-**Next step:** The user tries the real app (the running instance holds the single-instance mutex, so it was not started from here), then decides on merge and release.
+**Next step:** None. The feature is merged to master. Open: a release with a version bump, only when the user asks for it.
 
 **Decisions and findings during implementation** (append, newest last, one line each with date):
 
@@ -38,6 +40,7 @@
 - 2026-12-28: Step 5: Full suite 303/303, Release build 0 warnings. Screenshots of the real `MeterPanel` in a scratch harness: dark and light; fast, on pace, slow, limit, over 100%, just reset, unknown usage, no reset time, first and last minute of a window, hover; frames of the open animation and of a change; 125%, 150% and 200% scale (DPI set by hand in the harness). Not verified: a run of the real app, the tray icon on the taskbar, and the switch "Animation effects" off.
 - 2026-12-28: Step 6: complete (README, both specs, `docs/aturan-desain.md`).
 - 2026-12-28: Added at the user's request: a click on Refresh replays the opening animation. The bars grow from zero at the click, not when the data arrives, because that is also the order on open: last known values first, then a move to the new ones. Automatic polls do not replay it. Checked by clicking the button in the real `MeterPanel` in a scratch harness; full suite 303/303, Release build 0 warnings. The user tried it in the real app and approved it.
+- 2026-12-28: Merge: at the user's request, fast-forward merge to master and push. No release tag, no version bump.
 
 ---
 
